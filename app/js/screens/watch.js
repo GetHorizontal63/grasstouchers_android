@@ -111,7 +111,7 @@
             follow: key => { if (key !== selected) { selected = key; boxData = null; refresh(); } },
             drawn: () => { feeds.innerHTML = NFLPLUS.feedsHtml(current(), mv.active()); } });
         const gamesHtml = () => list.length ? `<div class="sec-head small"><h3 class="sec-sub">Week ${esc(weekNo || '')} · ${guideError && !programs ? "channels unavailable: can't reach the relay" : 'channels from the guide'}</h3></div>
-            <div class="np-cards">${list.map(g => NFLPLUS.card(g, g.key === selected)).join('')}</div>` : '<p class="note pad">No games this week.</p>';
+            <div class="np-cards">${list.map(g => NFLPLUS.card(g, g.key === selected)).join('')}</div>` : `<p class="note pad">${guideError && !programs ? "Can't reach the relay for this week's channels. Try again in a minute." : 'Nothing on our channels this week yet.'}</p>`;
 
         // ---------------------------------------------------------------- full screen + the chevron panel
         const full = () => document.fullscreenElement === wrap || wrap.classList.contains('w-fs');
@@ -133,7 +133,7 @@
         function drawGame() {
             const game = current(), g = game && game.event, n = list.length;
             const arrow = (d, s) => n > 1 ? `<button class="w-arrow" type="button" data-step="${d}" aria-label="${d < 0 ? 'Previous' : 'Next'} game">${s}</button>` : '<span></span>';
-            if (!game) { gameEl.innerHTML = `<div class="ft-kicker">Week ${esc(weekNo || '')}</div><div class="w-gline"><span></span><b class="w-none">No games this week</b><span></span></div>`; feeds.innerHTML = ''; return; }
+            if (!game) { gameEl.innerHTML = `<div class="ft-kicker">Week ${esc(weekNo || '')}</div><div class="w-gline"><span></span><b class="w-none">Nothing on our channels this week yet</b><span></span></div>`; feeds.innerHTML = ''; return; }
             const logo = a => `<img src="assets/nfl-logos/${String(a).toLowerCase()}.png" alt="" onerror="this.src='assets/nfl-logos/nfl.png';this.onerror=null">`;
             const st = !g ? when(game.start) : g.state === 'in' ? `Live · ${g.detail}` : g.state === 'post' ? g.detail : when(g.date);
             const pre = !g || g.state === 'pre', [A, H] = g ? g.teams : [];
