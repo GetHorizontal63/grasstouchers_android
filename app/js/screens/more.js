@@ -13,9 +13,11 @@
         async render() {
             const theme = (() => { try { return localStorage.getItem('gt-theme') || 'system'; } catch (_) { return 'system'; } })();
             const item = (href, title, sub) => `<a class="row tall" href="${href}"><span class="row-main"><b>${title}</b><small>${sub}</small></span>${chev}</a>`;
+            const { season } = await GT.load();
             return `${APP.pageHead({ eyebrow: 'Grass Touchers Fantasy Football League', title: 'More' })}
             <div class="section-h"><h2>Explore</h2></div>
             <div class="card" style="margin-bottom:22px">
+                ${item('#/watch', 'Watch', `${season} live TV · members only`)}
                 ${item('#/seasons', 'Past Seasons', 'Champions and final standings, every year')}
                 ${item('#/moments', 'Historic League Moments', 'The matchups that came down to one play, replayed')}
                 ${item('#/draftgrades', 'Draft Grades', 'Every draft graded on draft day and after the season')}
@@ -296,9 +298,7 @@
             let leader = null;
             if (live) { const S = await LIB.season(live); const reg = S.played.filter(g => g.period === 'Regular');
                 leader = LIB.lines(S.divisions.flatMap(d => d.owners), reg).sort((x, y) => y.pct - x.pct || y.pf - x.pf)[0]; }
-            // Watch (the season in progress' live TV) sits above the seasons, like the website's All Seasons tabs
             return `${APP.pageHead({ eyebrow: `${years.length} seasons of Grass Touchers`, title: 'Past Seasons', image: 'background-3.png' })}
-            <div class="row-links"><a class="row tall" href="#/watch"><span class="row-main"><b>Watch</b><small>${b.season} live TV · members only</small></span>${chev}</a></div>
             <div class="ps-list">${years.map(y => {
                 const champ = placed(y, 1), second = placed(y, 2), who = champ ? champ.name : leader && y === live ? leader.owner : null;
                 return `<a class="ps-band${champ ? '' : ' live'}" href="#/season/${y}" style="--photo:url('../assets/seasons/${y}.jpg');--pos:${SEASON_FOCUS[y] || '50% 30%'}">

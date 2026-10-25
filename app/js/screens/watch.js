@@ -1,9 +1,11 @@
 /* Watch: members only (the website's js/watch.js, nflplus.js, live-fantasy.js, watch-matchup.js and fp-ticker.js, shared).
    Built from the app's game center pieces:
-     feature band   the video in the photo slot; the dark panel under it: the NFL game (arrows step through the guide's
-                    games), the feed buttons, then your matchup as the striped score bars with projected finals and win odds
+     feature band   the player in the photo slot: one feed, picture in picture or multi-view of 2-4 (js/multiview.js; the
+                    View row picks the layout, the tapped tile has the sound); the dark panel under it: the NFL game (arrows
+                    step through the week's games), then your matchup as the striped score bars with projected finals and win odds
      Matchup        both lineups in the game center's mirrored rows: live points, projections, bench
      Ticker         each play's fantasy points for anyone in your matchup ("+2.70 Stevenson · 18-yd catch"), ~15 s behind
+     Games          the week's games, each with the channel it's on
    Whose matchup: a manager's code says; with the commissioner's passcode it's "Your team" (More). Points come only from
    ESPN's live box score; projections (ESPN's, in league.db) only feed the projected finals and win odds.
    Full screen: the video and its bar; the chevron pulls out a panel with the ticker, the matchup and the game's stats. */
@@ -28,8 +30,7 @@
         after(route, el) {
             const body = el.querySelector('#w-body');
             if (!body) return;
-            conn = WATCH.remembered(lock);
-            if (conn) open(body); else locked(body);
+            WATCH.remembered(lock).then(c => { conn = c; if (conn) open(body); else locked(body); });
         }
     });
 
@@ -83,28 +84,34 @@
         const myName = myId ? (b.byId[myId] || {}).name || 'You' : null;
         body.innerHTML = `<section class="feature w-feature">
                 <div class="w-watch" id="w-watch">
-                    <div class="w-stage"><video id="w-video" controls controlslist="nofullscreen" playsinline></video>
+                    <div class="w-stage"><div id="w-mvstage"></div>
                         <div class="w-bar"><div class="w-now" id="w-now"><b>Pick a feed</b><small>Feeds light up when the game is on</small></div>
-                            <div class="w-feeds" id="w-feeds"></div><button class="w-tool" id="w-full" type="button">Full</button></div></div>
-                    <aside class="w-xray" id="w-xray"><nav class="xr-tabs">${[['ticker', 'Ticker'], ['matchup', 'Matchup'], ['stats', 'Stats']].map(([k, l], i) => `<button type="button" data-tab="${k}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</nav>
+                            <div class="w-feeds" id="w-feeds"></div><div class="mv-modes w-bmodes" id="w-bmodes"></div><button class="w-tool" id="w-full" type="button">Full</button></div>
+                        <div class="w-vrow"><span>View</span><div class="mv-modes" id="w-modes"></div></div></div>
+                    <aside class="w-xray" id="w-xray"><nav class="xr-tabs">${[['ticker', 'Ticker'], ['matchup', 'Matchup'], ['stats', 'Stats'], ['games', 'Games']].map(([k, l], i) => `<button type="button" data-tab="${k}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</nav>
                         <div class="xr-pane" id="xr-pane"></div></aside>
                     <button class="w-chev" id="w-chev" type="button" aria-label="Show or hide the stats">›</button>
                 </div>
                 <div class="ft-panel w-panel"><div class="w-game" id="w-game"></div><div id="w-bars"></div></div>
             </section>
-            ${myId ? APP.seg('w-seg', ['Matchup', 'Ticker']) : ''}
+            ${myId ? APP.seg('w-seg', ['Matchup', 'Ticker', 'Games']) : ''}
             <div id="w-below"></div>
             <div class="section-h"><h2></h2><button id="w-lock" type="button">Lock Watch</button></div>`;
         const $ = sel => body.querySelector(sel);
-        const video = $('#w-video'), feeds = $('#w-feeds'), wrap = $('#w-watch'), gameEl = $('#w-game'), barsEl = $('#w-bars'), below = $('#w-below'), pane = $('#xr-pane');
+        const feeds = $('#w-feeds'), wrap = $('#w-watch'), gameEl = $('#w-game'), barsEl = $('#w-bars'), below = $('#w-below'), pane = $('#xr-pane');
         const setNow = (title, text) => { $('#w-now').innerHTML = `<b>${esc(title)}</b><small>${esc(text)}</small>`; };
-        $('#w-lock').addEventListener('click', () => { exitFull(wrap); WATCH.stop(); WATCH.forget(); conn = null; locked(body); });
+        $('#w-lock').addEventListener('click', () => { exitFull(wrap); mv.stop(); WATCH.forget(); conn = null; locked(body); });
 
         // ---------------------------------------------------------------- state
-        let list = [], selected = null, boxData = null, active = null, view = 0, xtab = 'ticker';
+        let list = [], weekNo = null, programs = null, guideError = '', selected = null, boxData = null, view = 0, xtab = 'ticker';
         let m = null, mKey = null, score = null, proj = {}, ticks = [];
         const current = () => list.find(g => g.key === selected);
-        video.addEventListener('watcherror', e => { setNow(e.detail.title, e.detail.text); active = null; feeds.innerHTML = NFLPLUS.feedsHtml(current(), active); });
+        // the player (js/multiview.js): the stats, matchup and ticker follow the game with the sound
+        const mv = MVIEW.player($('#w-mvstage'), conn, { list: () => list, current, modes: [$('#w-modes'), $('#w-bmodes')], caption: setNow,
+            follow: key => { if (key !== selected) { selected = key; boxData = null; refresh(); } },
+            drawn: () => { feeds.innerHTML = NFLPLUS.feedsHtml(current(), mv.active()); } });
+        const gamesHtml = () => list.length ? `<div class="sec-head small"><h3 class="sec-sub">Week ${esc(weekNo || '')} · ${guideError && !programs ? "channels unavailable: can't reach the relay" : 'channels from the guide'}</h3></div>
+            <div class="np-cards">${list.map(g => NFLPLUS.card(g, g.key === selected)).join('')}</div>` : '<p class="note pad">No games this week.</p>';
 
         // ---------------------------------------------------------------- full screen + the chevron panel
         const full = () => document.fullscreenElement === wrap || wrap.classList.contains('w-fs');
@@ -126,7 +133,7 @@
         function drawGame() {
             const game = current(), g = game && game.event, n = list.length;
             const arrow = (d, s) => n > 1 ? `<button class="w-arrow" type="button" data-step="${d}" aria-label="${d < 0 ? 'Previous' : 'Next'} game">${s}</button>` : '<span></span>';
-            if (!game) { gameEl.innerHTML = `<div class="ft-kicker">Today &amp; tomorrow</div><div class="w-gline"><span></span><b class="w-none">Nothing on the guide yet</b><span></span></div>`; feeds.innerHTML = ''; return; }
+            if (!game) { gameEl.innerHTML = `<div class="ft-kicker">Week ${esc(weekNo || '')}</div><div class="w-gline"><span></span><b class="w-none">No games this week</b><span></span></div>`; feeds.innerHTML = ''; return; }
             const logo = a => `<img src="assets/nfl-logos/${String(a).toLowerCase()}.png" alt="" onerror="this.src='assets/nfl-logos/nfl.png';this.onerror=null">`;
             const st = !g ? when(game.start) : g.state === 'in' ? `Live · ${g.detail}` : g.state === 'post' ? g.detail : when(g.date);
             const pre = !g || g.state === 'pre', [A, H] = g ? g.teams : [];
@@ -135,7 +142,7 @@
                     <span class="w-gs"><b class="${!pre && Number(A.score) > Number(H.score) ? 'won' : ''}">${pre ? '–' : esc(A.score)}</b><i>${pre ? '@' : ''}</i><b class="${!pre && Number(H.score) > Number(A.score) ? 'won' : ''}">${pre ? '–' : esc(H.score)}</b></span>
                     <span class="w-gt r"><b>${esc(H.abbr)}</b>${logo(H.abbr)}</span>` : `<b class="w-none">${esc(game.title)}</b>`}${arrow(1, '›')}</div>
                 <div class="ft-copy w-status">${esc(st)}${g && g.situation ? ` · ${esc(g.situation.text)}` : ''}</div>`;
-            feeds.innerHTML = NFLPLUS.feedsHtml(game, active);
+            feeds.innerHTML = NFLPLUS.feedsHtml(game, mv.active());
         }
         // your matchup as the game center's striped bars, with projected finals and win odds
         function drawBars() {
@@ -183,13 +190,13 @@
                 <p class="note pad">Per play, read from the play-by-play; the box score total is the official one.</p>`;
         }
         function drawBelow() {
-            if (!myId) { below.innerHTML = ''; return; }
-            below.innerHTML = view === 0 ? matchupHtml() : tickerHtml();
+            below.innerHTML = !myId || view === 2 ? gamesHtml() : view === 0 ? matchupHtml() : tickerHtml();
         }
         function drawPane() {
             if (wrap.classList.contains('w-hide') || !full()) return;
             const game = current(), b2 = boxData && game && game.event && boxData.id === game.event.id ? boxData : null;
             pane.innerHTML = xtab === 'stats' ? (game ? NFLPLUS.statsPaneHtml(game, b2, 0) : '<p class="np-empty">No game on screen.</p>')
+                : xtab === 'games' ? gamesHtml()
                 : !myId ? '<p class="np-empty">Set Your team in More to see your matchup and ticker.</p>'
                 : xtab === 'matchup' ? `<div class="xr-card w-xbars">${barsEl.innerHTML}</div>${matchupHtml()}` : tickerHtml();
         }
@@ -220,15 +227,17 @@
         async function refresh() {
             clearTimeout(timer);
             if (!document.body.contains(gameEl)) return;
-            try {
-                const g = await WATCH.guide(conn);
-                list = NFLPLUS.games(g.programs, await NFLPLUS.events(g.programs));
-            } catch (error) {
-                if (!list.length) gameEl.innerHTML = `<p class="ft-copy">Can't reach the guide (${esc(error.message)}).</p>`;
-            }
+            // the week's games come from ESPN whatever happens; the relay's guide only adds the channels (the last good
+            // copy is kept if the relay can't be reached for a moment)
+            try { programs = (await WATCH.guide(conn)).programs; guideError = ''; } catch (error) { guideError = error.message; }
+            try { const w = await NFLPLUS.week(programs || []); list = w.list; weekNo = w.week; }
+            catch (error) { if (!list.length) gameEl.innerHTML = `<p class="ft-copy">Can't load this week's games from ESPN (${esc(error.message)}).</p>`; }
             if (!list.some(g => g.key === selected)) {
+                // first choice: a game you can watch now (yours first), then one on our channels, then any live game
                 const live = g => g.event && g.event.state === 'in', mine = g => who.role === 'manager' && etDay(g.start) === who.date;
-                const first = list.find(g => live(g) && mine(g)) || list.find(live) || list.find(mine) || list[0];
+                const now = g => g.feeds.some(NFLPLUS.isLive), ours = g => g.feeds.length > 0;
+                const first = [g => now(g) && mine(g), now, g => ours(g) && mine(g) && g.event && g.event.state !== 'post', g => live(g) && mine(g), live,
+                               g => ours(g) && (!g.event || g.event.state !== 'post'), mine].map(f => list.find(f)).find(Boolean) || list[0];
                 selected = first ? first.key : null;
             }
             const game = current(), ev = game && game.event;
@@ -238,6 +247,7 @@
             if (m && !m.missing) score = await WMATCH.score(m, rules, ev ? { id: ev.id, state: ev.state, raw: boxData && boxData.id === ev.id && boxData.state !== 'pre' ? boxData.raw : null } : null).catch(() => score);
             buildTicks();
             drawGame(); drawBars(); drawBelow(); drawPane();
+            mv.update();
             const busy = list.some(g => (g.event && g.event.state === 'in') || g.feeds.some(f => f.open)), soon = NFLPLUS.nextStart(list);
             timer = setTimeout(refresh, Math.min(busy ? 20000 : 300000, soon != null ? soon + 1500 : Infinity));
         }
@@ -251,11 +261,14 @@
         if (myId) APP.bindSeg(body, 'w-seg', i => { view = i; drawBelow(); });
         feeds.addEventListener('click', e => {
             const btn = e.target.closest('button[data-ch]'), game = current(); if (!btn || !game) return;
-            active = { key: game.key, ch: btn.dataset.ch }; feeds.innerHTML = NFLPLUS.feedsHtml(game, active);
-            setNow(game.title, `Starting ${btn.firstChild.textContent}...`);
-            try { WATCH.play(conn, btn.dataset.ch, video); setNow(game.title, `${btn.firstChild.textContent} · channel ${btn.dataset.ch}`); }
-            catch (error) { setNow(game.title, error.message); }
+            mv.put({ ch: String(btn.dataset.ch), key: game.key });
         });
+        // a game card (Games): on the bug; while feeds are playing, on screen too
+        const pick = e => { const el = e.target.closest('.np-card'); if (!el) return;
+            mv.pick(list.find(g => g.key === el.dataset.key));
+            if (el.dataset.key !== selected) { selected = el.dataset.key; boxData = null; refresh(); } };
+        below.addEventListener('click', pick);
+        pane.addEventListener('click', pick);
         refresh();
     }
     function exitFull(wrap) {
