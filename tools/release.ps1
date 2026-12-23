@@ -10,7 +10,7 @@ for publishing. The app reads league data from the published site, so a release 
 #>
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
-    [string]$Repo = 'GetHorizontal63/gridiron_android',
+    [string]$Repo = 'GetHorizontal63/grasstouchers_android',
     [switch]$NoPublish
 )
 $ErrorActionPreference = 'Stop'
