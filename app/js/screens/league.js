@@ -267,7 +267,7 @@
     };
 
     APP.screen('rival', {
-        tab: 'managers',
+        tab: 'more',
         bar: () => ({ back: true, title: 'Rivalry' }),
         async render(route) {
             const b = await GT.load();

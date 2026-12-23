@@ -5,7 +5,8 @@
     const chev = `<span class="row-chev">${icon('next')}</span>`;
 
     // this season's managers, for the "Your team" setting
-    const meList = async () => { const b = await GT.load();
+    const meList = async () => { const b = await GT.load().catch(() => null);   // a new league has no history yet
+        if (!b) return [];
         return GT.query(`SELECT DISTINCT o.owner_id AS id, o.display_name AS name FROM fantasy_rosters fr JOIN owners o ON o.owner_id = fr.owner_id
             WHERE fr.season = $s ORDER BY o.display_name`, { $s: b.season }); };
     APP.screen('more', {
@@ -13,10 +14,11 @@
         async render() {
             const theme = (() => { try { return localStorage.getItem('gt-theme') || 'system'; } catch (_) { return 'system'; } })();
             const item = (href, title, sub) => `<a class="row tall" href="${href}"><span class="row-main"><b>${title}</b><small>${sub}</small></span>${chev}</a>`;
-            const { season } = await GT.load();
+            const { season } = await GT.load().catch(() => ({}));   // sign out and appearance work before week 1 too
             return `${APP.pageHead({ eyebrow: 'Grass Touchers Fantasy Football League', title: 'More' })}
             <div class="section-h"><h2>Explore</h2></div>
             <div class="card" style="margin-bottom:22px">
+                ${item('#/managers', 'Managers', 'Every manager in league history, career and season by season')}
                 ${item('#/watch', 'Watch', `${season} live TV · members only`)}
                 ${item('#/seasons', 'Past Seasons', 'Champions and final standings, every year')}
                 ${item('#/moments', 'Historic League Moments', 'The matchups that came down to one play, replayed')}

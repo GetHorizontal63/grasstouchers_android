@@ -25,7 +25,8 @@ SOURCE = APP / "app"
 WWW = APP / "www"
 CACHE = APP / "vendor-cache"
 
-DATA_MODULES = ["league-db.js", "data.js", "players.js", "analytics.js", "roster-metrics.js", "watch.js", "multiview.js", "nflplus.js", "live-fantasy.js", "watch-matchup.js", "fp-ticker.js"]
+DATA_MODULES = ["league-db.js", "data.js", "players.js", "analytics.js", "roster-metrics.js", "watch.js", "multiview.js", "nflplus.js", "live-fantasy.js", "watch-matchup.js", "fp-ticker.js", "fpplus.js", "player-field.js", "bracket-board.js", "fantasy.js"]
+SHARED_CSS = ["fantasy.css"]                      # My Team (js/fantasy.js) styles, shared with the website
 ASSETS = ["logos/logo_2.png", "manager-logos", "nfl-logos", "icons/dci-logos"]
 SQL_JS = "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/sql-wasm.js"
 SQL_WASM = "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/sql-wasm.wasm"
@@ -90,6 +91,8 @@ def assemble():
     shutil.copytree(SOURCE, WWW)
     for name in DATA_MODULES:
         shutil.copy2(SITE / "js" / name, WWW / "js" / name)
+    for name in SHARED_CSS:
+        shutil.copy2(SITE / "css" / name, WWW / "css" / name)
     for item in ASSETS:
         src, dst = SITE / "assets" / item, WWW / "assets" / item
         if src.is_dir():

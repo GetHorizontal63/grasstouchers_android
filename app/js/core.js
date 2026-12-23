@@ -18,6 +18,7 @@
         scores: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M3 12h4M17 12h4"/>',
         standings: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
         managers: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 11.5a3 3 0 1 0 0-6M17.5 20h4a5.5 5.5 0 0 0-4.5-5.4"/>',
+        team: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
         more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
         back: '<path d="M15 5l-7 7 7 7"/>',
         prev: '<path d="M15 5l-7 7 7 7"/>',
@@ -26,7 +27,7 @@
     const icon = (name, fill = false) => `<svg viewBox="0 0 24 24" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[name]}</svg>`;
 
     // ---------------------------------------------------------------- tabs + router
-    const TABS = [['home', 'Home'], ['scores', 'Scores'], ['stats', 'Stats'], ['managers', 'Managers'], ['more', 'More']];
+    const TABS = [['home', 'Home'], ['scores', 'Scores'], ['stats', 'Stats'], ['team', 'My Team'], ['more', 'More']];   // Managers moved into More
     const screens = {};
     const screenEl = document.getElementById('screen');
 
@@ -143,7 +144,7 @@
         const mine = window.APP_VERSION;
         if (!mine || mine === 'dev') return { status: 'dev' };
         try {
-            const r = await fetch('https://api.github.com/repos/GetHorizontal63/gridiron_android/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+            const r = await fetch('https://api.github.com/repos/GetHorizontal63/grasstouchers_android/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
             if (!r.ok) return { status: 'error' };
             const latest = (await r.json()).tag_name.replace(/^v/, '');
             if (!newer(latest, mine)) return { status: 'current', latest };

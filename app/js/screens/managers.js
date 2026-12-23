@@ -4,7 +4,7 @@
     const { pts, ord } = LIB;
 
     APP.screen('managers', {
-        tab: 'managers',
+        tab: 'more',
         async render() {
             const b = await GT.load();
             const S = await LIB.season(b.season);
@@ -36,7 +36,7 @@
 
     // ---------------------------------------------------------------- profile
     APP.screen('manager', {
-        tab: 'managers',
+        tab: 'more',
         bar: r => ({ back: true, title: APP.managerTitle || 'Manager' }),
         async render(route) {
             const b = await GT.load();
